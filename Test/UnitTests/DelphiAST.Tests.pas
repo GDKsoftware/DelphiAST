@@ -376,6 +376,23 @@ begin
   AssertTrue(Raised, 'An unexpected end of file did not raise ESyntaxTreeException');
 end;
 
+procedure TestEmptySource;
+var
+  Root: TSyntaxNode;
+  Raised: Boolean;
+begin
+  Root := nil;
+  Raised := False;
+  try
+    Root := ParseSource('');
+  except
+    on ESyntaxTreeException do
+      Raised := True;
+  end;
+  Root.Free;
+  AssertTrue(Raised, 'An empty source did not raise ESyntaxTreeException');
+end;
+
 procedure TestLineSeq;
 var
   Root: TSyntaxNode;
@@ -392,6 +409,27 @@ begin
 end;
 
 {$IFNDEF FPC}
+procedure TestReadErrorIsNotHidden;
+var
+  Source: TBytes;
+  Root: TSyntaxNode;
+  RaisedClass: string;
+begin
+  Source := TEncoding.UTF8.GetPreamble +
+    TEncoding.UTF8.GetBytes('unit Broken; interface implementation end.');
+  Source[10] := $FF;
+  Root := nil;
+  RaisedClass := '';
+  try
+    Root := ParseBytes(Source);
+  except
+    on E: Exception do
+      RaisedClass := E.ClassName;
+  end;
+  Root.Free;
+  AssertEquals('EEncodingError', RaisedClass, 'Invalid UTF-8 after a UTF-8 BOM.');
+end;
+
 procedure TestBinarySerializationRoundTrip;
 var
   OriginalRoot, RestoredRoot: TSyntaxNode;
@@ -435,8 +473,10 @@ begin
   RunTest('AST.DirectiveBeforeUnit', TestDirectiveBeforeUnit);
   RunTest('Parser.InvalidSyntax', TestInvalidSyntax);
   RunTest('Parser.UnexpectedEndOfFilePosition', TestUnexpectedEndOfFilePosition);
+  RunTest('Parser.EmptySource', TestEmptySource);
   RunTest('AST.LineSeq', TestLineSeq);
   {$IFNDEF FPC}
+  RunTest('Parser.ReadErrorIsNotHidden', TestReadErrorIsNotHidden);
   RunTest('Serialization.BinaryRoundTrip', TestBinarySerializationRoundTrip);
   {$ENDIF}
   RunSnippetTests;

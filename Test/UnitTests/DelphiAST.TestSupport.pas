@@ -19,6 +19,7 @@ type
   end;
 
 function ParseSource(const Source: string): TSyntaxNode;
+function ParseBytes(const Bytes: TBytes): TSyntaxNode;
 function ParseFile(const FileName, IncludePath: string): TSyntaxNode;
 function FindDescendant(Node: TSyntaxNode; Typ: TSyntaxNodeType): TSyntaxNode;
 function CountDescendants(Node: TSyntaxNode; Typ: TSyntaxNodeType): Integer;
@@ -58,6 +59,24 @@ begin
   Builder := TPasSyntaxTreeBuilder.Create;
   Stream := TStringStream.Create(Source);
   try
+    Stream.Position := 0;
+    Builder.InitDefinesDefinedByCompiler;
+    Result := Builder.Run(Stream);
+  finally
+    Stream.Free;
+    Builder.Free;
+  end;
+end;
+
+function ParseBytes(const Bytes: TBytes): TSyntaxNode;
+var
+  Builder: TPasSyntaxTreeBuilder;
+  Stream: TMemoryStream;
+begin
+  Builder := TPasSyntaxTreeBuilder.Create;
+  Stream := TMemoryStream.Create;
+  try
+    Stream.WriteBuffer(Bytes[0], Length(Bytes));
     Stream.Position := 0;
     Builder.InitDefinesDefinedByCompiler;
     Result := Builder.Run(Stream);
