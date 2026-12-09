@@ -376,6 +376,21 @@ begin
   AssertTrue(Raised, 'An unexpected end of file did not raise ESyntaxTreeException');
 end;
 
+procedure TestLineSeq;
+var
+  Root: TSyntaxNode;
+begin
+  Root := ParseSource('unit Example;' + sLineBreak + 'interface' + sLineBreak +
+    'implementation' + sLineBreak + 'end.');
+  try
+    AssertEquals(0, Root.LineSeq, 'The unit is on the first line.');
+    AssertEquals(2, FindDescendant(Root, ntImplementation).LineSeq,
+      'The implementation section is on the third line.');
+  finally
+    Root.Free;
+  end;
+end;
+
 {$IFNDEF FPC}
 procedure TestBinarySerializationRoundTrip;
 var
@@ -420,6 +435,7 @@ begin
   RunTest('AST.DirectiveBeforeUnit', TestDirectiveBeforeUnit);
   RunTest('Parser.InvalidSyntax', TestInvalidSyntax);
   RunTest('Parser.UnexpectedEndOfFilePosition', TestUnexpectedEndOfFilePosition);
+  RunTest('AST.LineSeq', TestLineSeq);
   {$IFNDEF FPC}
   RunTest('Serialization.BinaryRoundTrip', TestBinarySerializationRoundTrip);
   {$ENDIF}
