@@ -409,6 +409,80 @@ begin
 end;
 
 {$IFNDEF FPC}
+const
+  GreeterUnit = 'unit Greeter; interface const Greeting = ''%s''; implementation end.';
+
+procedure TestSourceWithoutBomInMemoryStream;
+var
+  Root: TSyntaxNode;
+begin
+  Root := ParseBytes(TEncoding.UTF8.GetBytes('unit Plain; interface implementation end.'));
+  try
+    AssertTrue(Root.Typ = ntUnit, 'A source without a BOM parses.');
+  finally
+    Root.Free;
+  end;
+end;
+
+procedure TestUtf8SourceWithoutBom;
+const
+  Greeting = 'caf' + #$E9 + ' ' + #$20AC;
+var
+  Root: TSyntaxNode;
+begin
+  Root := ParseBytes(TEncoding.UTF8.GetBytes(Format(GreeterUnit, [Greeting])));
+  try
+    AssertEquals(Greeting, TValuedSyntaxNode(FindDescendant(Root, ntLiteral)).Value,
+      'UTF-8 without a BOM is read as UTF-8.');
+  finally
+    Root.Free;
+  end;
+end;
+
+{$IFDEF MSWINDOWS}
+procedure TestAnsiSourceWithoutBom;
+const
+  Greeting = 'caf' + #$E9;
+var
+  Root: TSyntaxNode;
+  Expected: string;
+begin
+  Expected := TEncoding.ANSI.GetString(TEncoding.ANSI.GetBytes(Greeting));
+  Root := ParseBytes(TEncoding.ANSI.GetBytes(Format(GreeterUnit, [Greeting])));
+  try
+    AssertEquals(Expected, TValuedSyntaxNode(FindDescendant(Root, ntLiteral)).Value,
+      'A source that is not valid UTF-8 is read in the ANSI code page.');
+  finally
+    Root.Free;
+  end;
+end;
+{$ENDIF}
+
+procedure TestUtf8SourceWithBomOfBufferSize;
+const
+  Sizes: array[0..3] of Integer = (8190, 8191, 8192, 16384);
+  Head = 'unit Padded; interface implementation {';
+  Tail = '} end.';
+var
+  Size: Integer;
+  Padding: string;
+  Source: TBytes;
+  Root: TSyntaxNode;
+begin
+  for Size in Sizes do
+  begin
+    Padding := StringOfChar('x', Size - Length(TEncoding.UTF8.GetPreamble) - Length(Head) - Length(Tail));
+    Source := TEncoding.UTF8.GetPreamble + TEncoding.UTF8.GetBytes(Head + Padding + Tail);
+    AssertEquals(Size, Length(Source), 'Source size.');
+    Root := ParseBytes(Source);
+    try
+      AssertTrue(Root.Typ = ntUnit, Format('A UTF-8 source of %d bytes with a BOM parses.', [Size]));
+    finally
+      Root.Free;
+    end;
+  end;
+end;
+
 procedure TestReadErrorIsNotHidden;
 var
   Source: TBytes;
@@ -476,6 +550,12 @@ begin
   RunTest('Parser.EmptySource', TestEmptySource);
   RunTest('AST.LineSeq', TestLineSeq);
   {$IFNDEF FPC}
+  RunTest('Parser.SourceWithoutBomInMemoryStream', TestSourceWithoutBomInMemoryStream);
+  RunTest('Parser.Utf8SourceWithoutBom', TestUtf8SourceWithoutBom);
+  {$IFDEF MSWINDOWS}
+  RunTest('Parser.AnsiSourceWithoutBom', TestAnsiSourceWithoutBom);
+  {$ENDIF}
+  RunTest('Parser.Utf8SourceWithBomOfBufferSize', TestUtf8SourceWithBomOfBufferSize);
   RunTest('Parser.ReadErrorIsNotHidden', TestReadErrorIsNotHidden);
   RunTest('Serialization.BinaryRoundTrip', TestBinarySerializationRoundTrip);
   {$ENDIF}
