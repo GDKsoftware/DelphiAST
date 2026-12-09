@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils, DelphiAST, DelphiAST.Classes, DelphiAST.Consts,
-  SimpleParser.Lexer.Types;
+  SimpleParser, SimpleParser.Lexer, SimpleParser.Lexer.Types;
 
 type
   TTestIncludeHandler = class(TInterfacedObject, IIncludeHandler)
