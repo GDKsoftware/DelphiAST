@@ -2697,9 +2697,15 @@ begin
       self.OnMessage := ParserMessage;
       inherited Run('', SourceStream);
     finally
-      Result:= FStack.Peek;
-      FStack.Pop;
+      if FStack.Count > 0 then
+      begin
+        Result:= FStack.Peek;
+        FStack.Pop;
+      end;
     end;
+    if Result = nil then
+      raise EParserException.Create(Lexer.PosXY.Y, Lexer.PosXY.X, Lexer.FileName,
+        'Unit, program, library or package expected');
   except
     on E: EParserException do
       raise ESyntaxTreeException.Create(E.Line, E.Col, Lexer.FileName, E.Message, Result);

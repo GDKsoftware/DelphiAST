@@ -703,14 +703,21 @@ function TStringStreamHelper.GetDataString: string;
 {$IFNDEF FPC}
 var
   Encoding: TEncoding;
+  PreambleLength: Integer;
+  StreamBytes: TBytes;
 begin
   // try to read a bom from the buffer to create the correct encoding
-  // but only if the encoding is still the default encoding
+  // but only if the encoding is still the default encoding;
+  // without a bom read UTF-8, or the ANSI code page if the bytes are not valid UTF-8,
+  // as TFile.ReadAllText does
   if Self.Encoding = TEncoding.Default then
   begin
+    StreamBytes := Copy(Bytes, 0, Size);
     Encoding := nil;
-    TEncoding.GetBufferEncoding(Bytes, Encoding);
-    Result := Encoding.GetString(Bytes, Length(Encoding.GetPreamble), Size);
+    PreambleLength := TEncoding.GetBufferEncoding(StreamBytes, Encoding, TEncoding.UTF8);
+    if (PreambleLength = 0) and not TEncoding.UTF8.IsBufferValid(StreamBytes) then
+      Encoding := TEncoding.ANSI;
+    Result := Encoding.GetString(StreamBytes, PreambleLength, Length(StreamBytes) - PreambleLength);
   end
   else
     Result := Self.Encoding.GetString(Bytes, 0, Size);
